@@ -1,1 +1,5 @@
-Welcome to the FrontRow wiki!
+### Welcome to the FrontRow wiki
+
+**Front Row Architecture**
+
+- [[How to create a new release]]
