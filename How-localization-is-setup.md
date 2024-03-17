@@ -1,0 +1,1 @@
+![Front Row translation cycle](https://github.com/godly-devotion/FrontRow/assets/1341760/5d8b452d-e116-4a04-8943-10bb7f7a9679)
