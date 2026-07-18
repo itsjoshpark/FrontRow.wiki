@@ -1,4 +1,4 @@
-### Welcome to the FrontRow wiki
+### Welcome to the Front Row wiki
 
 **Front Row Architecture**
 
