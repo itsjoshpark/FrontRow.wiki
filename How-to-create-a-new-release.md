@@ -1,5 +1,3 @@
-This is really for me to remember what I need to do but feel free to read up on it.
-
 Releases are built, signed, notarized, and published by the [🚀 Release](https://github.com/itsjoshpark/FrontRow/actions/workflows/release.yml) workflow. There is nothing to build locally.
 
 ### Release
