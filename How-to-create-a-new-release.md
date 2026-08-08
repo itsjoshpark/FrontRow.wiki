@@ -20,37 +20,50 @@ Releases are built, signed, notarized, and published by the [🚀 Release](https
 - **Tags and releases** only after notarization succeeds — a failed run leaves no tag, no release, and no appcast change, so just run it again
 - **Appends to `appcast.xml`** and commits it to `main`, which is what makes the update live (`SUFeedURL` points at `raw/main/.sparkle/appcast.xml`)
 
+Use **dry run** to build, sign, and notarize without publishing anything. The dmg is uploaded as a workflow artifact so it can be checked before committing to a real release.
+
 ### Before the first run
 Add these repository secrets (Settings > Secrets and variables > Actions):
 
 | Secret | Where it comes from |
 | --- | --- |
+| `DEVELOPER_ID_CERT_P12_BASE64` | Keychain Access, export the **Developer ID Application** identity — the certificate *with its private key beneath it*, not the certificate alone — as `.p12`, then `base64 -i cert.p12 \| pbcopy` |
+| `DEVELOPER_ID_CERT_PASSWORD` | The password set during that export |
 | `AC_API_KEY_P8_BASE64` | App Store Connect > Users and Access > Integrations > Team Keys. Downloadable **once**, so `base64 -i AuthKey_XXX.p8 \| pbcopy` straight away |
 | `AC_API_KEY_ID` | The `XXX` in the key's filename, also shown next to the key |
 | `AC_API_ISSUER_ID` | The UUID above the key list. Per-team, so the same for every key |
 | `SPARKLE_ED_PRIVATE_KEY` | `generate_keys -x key.txt`, then copy the file contents. Find `generate_keys` by secondary clicking the Sparkle dependency in Xcode, Show in Finder, then one directory up into `bin` |
 
-There is **no signing certificate secret**. Signing is cloud-managed: Apple holds the Developer ID private key and `xcodebuild` fetches it using the API key. Nothing to export, nothing to renew.
-
-Do a **dry run** first — it builds, signs, and notarizes, then stops before tagging and uploads the dmg as a workflow artifact.
+If there is no Developer ID Application certificate in Keychain Access, create one in Xcode: Settings > Accounts > Manage Certificates > **+** > Developer ID Application. This generates the private key locally, which is what makes it exportable.
 
 ### Credentials and expiry
-- **App Store Connect API key** — does not expire. Valid until revoked
+- **Developer ID certificate** — lasts 5 years, currently expiring **1 February 2027**. The workflow warns 30 days out and fails once expired. Renewing means creating a new certificate and updating `DEVELOPER_ID_CERT_P12_BASE64` and `DEVELOPER_ID_CERT_PASSWORD`
+- **App Store Connect API key** — does not expire. Used for notarization only. Valid until revoked
 - **Sparkle EdDSA key** — does not expire. Only matters if it is lost, since the public key is baked into every shipped app
-- **Developer ID certificate** — lasts 5 years, currently expiring **1 February 2027**. Apple manages it, but if it lapses (or the Developer Program membership does) signing stops working. The workflow warns 30 days out and fails outright once expired
+- A lapsed Apple Developer Program membership invalidates the certificate well before its 5-year date
 - Already-released builds are unaffected by certificate expiry — they carry a secure timestamp, which outlives the certificate
+
+The certificate is imported into a temporary keychain on the runner. Signing assets are never provisioned on demand, so no certificates accumulate in the account.
 
 ### Version numbering
 Marketing versions are three-part from 2.11.0 onward (older tags like `v2.10` were two-part). `MARKETING_VERSION` in `project.pbxproj` is the source of truth — the workflow reads it, bumps it, and writes the result back.
 
-The build number is the commit count, so it jumps from 24 to ~206 on the first automated release. That is fine: Sparkle only requires it to increase, and it can never be lowered again without stranding everyone on the previous version. It is never read back as input, only recorded.
+The build number is the commit count, so it jumps from 24 to ~210 on the first automated release. That is fine: Sparkle only requires it to increase, and it can never be lowered again without stranding everyone on the previous version. It is never read back as input, only recorded.
 
 ### Building locally
 `project.pbxproj` holds the last released version, so a local build reports the same version as the current release and Sparkle will not offer to update it. Release through the workflow — an accidental local archive would carry a build number equal to the released one, which Sparkle never treats as newer.
 
+### Checking a dry-run build
+```sh
+gh run download <run-id> -n FrontRow_v<version>.dmg
+xcrun stapler validate FrontRow_v<version>.dmg
+hdiutil attach FrontRow_v<version>.dmg
+spctl -a -vvv -t install "/Volumes/Front Row <version>/Front Row.app"
+```
+
 ### If something goes wrong
-- **Preflight fails** — the API key was rejected. Check the three `AC_*` secrets and that the key has not been revoked
-- **Archive fails to find a signing certificate** — the API key's role is the first thing to suspect; cloud signing needs certificate-management rights (Admin)
+- **Preflight fails on the certificate** — usually a `.p12` exported without its private key. Expand the certificate row in Keychain Access and export the identity, not just the certificate
+- **Preflight fails on the API key** — check the three `AC_*` secrets and that the key has not been revoked
 - **Anything before notarization** — nothing was published, just re-run
 - **Published but the appcast step failed** — the release exists but no one is offered it. Re-running would try to reuse the tag, so either delete the tag and release and re-run, or add the appcast entry by hand with `scripts/append-appcast-item.sh`
 - **Wrong release notes** — edit `.sparkle/notes/<version>.html`, then edit the matching `<description>` in `appcast.xml`. The notes are copied in, not linked
