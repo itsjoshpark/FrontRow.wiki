@@ -1,10 +1,10 @@
 Releases are built, signed, notarized, and published by the [🚀 Release](https://github.com/itsjoshpark/FrontRow/actions/workflows/release.yml) workflow. There is nothing to build locally.
 
 ### Release
-1. Write the release notes to `.sparkle/notes/<version>.html` and merge them to `main`
-   1. HTML fragment only, no `<html>`/`<body>` wrapper. See `.sparkle/notes/README.md`
-   2. These are what users read in the Sparkle update dialog, so write for users, not a changelog of commits
-   3. Name it for the version you are about to release — a minor bump from `2.10` means `2.11.0.html`
+1. Write the release notes in `.sparkle/notes/next.html` and merge them to `main`
+   1. No version in the name — nothing to decide yet. The workflow renames it afterwards
+   2. HTML fragment only, no `<html>`/`<body>` wrapper. See `.sparkle/notes/README.md`
+   3. These are what users read in the Sparkle update dialog, so write for users, not a changelog of commits
 2. Actions > 🚀 Release > Run workflow
    1. Choose `patch`, `minor`, or `major`
    2. Leave **dry run** unchecked for a real release
@@ -17,6 +17,7 @@ Releases are built, signed, notarized, and published by the [🚀 Release](https
 - **Signs and notarizes**, then staples the ticket to the dmg
 - **Tags and releases** only after notarization succeeds — a failed run leaves no tag, no release, and no appcast change, so just run it again
 - **Appends to `appcast.xml`** and commits it to `main`, which is what makes the update live (`SUFeedURL` points at `raw/main/.sparkle/appcast.xml`)
+- **Archives the notes** as `.sparkle/notes/<version>.html` and leaves a fresh `next.html` ready for the following release
 
 Use **dry run** to build, sign, and notarize without publishing anything. The dmg is uploaded as a workflow artifact so it can be checked before committing to a real release.
 
@@ -70,4 +71,6 @@ spctl -a -vvv -t install "/Volumes/Front Row <version>/Front Row.app"
 - **Preflight fails on the API key** — check the three `AC_*` secrets and that the key has not been revoked
 - **Anything before notarization** — nothing was published, just re-run
 - **Published but the appcast step failed** — the release exists but no one is offered it. Re-running would try to reuse the tag, so either delete the tag and release and re-run, or add the appcast entry by hand with `scripts/append-appcast-item.sh`
-- **Wrong release notes** — edit `.sparkle/notes/<version>.html`, then edit the matching `<description>` in `appcast.xml`. The notes are copied in, not linked
+- **Release notes wrong, before releasing** — just edit `.sparkle/notes/next.html`
+- **Release notes wrong, after releasing** — edit the archived `.sparkle/notes/<version>.html`, then edit the matching `<description>` in `appcast.xml`. The notes are copied in, not linked
+- **"next.html is still the unedited template"** — the notes were never written. Fill in `.sparkle/notes/next.html` and re-run
