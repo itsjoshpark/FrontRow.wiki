@@ -37,13 +37,19 @@ Add these repository secrets (Settings > Secrets and variables > Actions):
 If there is no Developer ID Application certificate in Keychain Access, create one in Xcode: Settings > Accounts > Manage Certificates > **+** > Developer ID Application. This generates the private key locally, which is what makes it exportable.
 
 ### Credentials and expiry
-- **Developer ID certificate** — lasts 5 years, currently expiring **1 February 2027**. The workflow warns 30 days out and fails once expired. Renewing means creating a new certificate and updating `DEVELOPER_ID_CERT_P12_BASE64` and `DEVELOPER_ID_CERT_PASSWORD`
-- **App Store Connect API key** — does not expire. Used for notarization only. Valid until revoked
-- **Sparkle EdDSA key** — does not expire. Only matters if it is lost, since the public key is baked into every shipped app
-- A lapsed Apple Developer Program membership invalidates the certificate well before its 5-year date
-- Already-released builds are unaffected by certificate expiry — they carry a secure timestamp, which outlives the certificate
 
-The certificate is imported into a temporary keychain on the runner. Signing assets are never provisioned on demand, so no certificates accumulate in the account.
+| Credential | Expires? | What to do |
+| --- | --- | --- |
+| **Developer ID certificate** | **Yes** — 5 years. Currently **1 February 2027** | Xcode > Settings > Accounts > Manage Certificates > **+** > Developer ID Application. Export the new identity as `.p12` and update `DEVELOPER_ID_CERT_P12_BASE64` and `DEVELOPER_ID_CERT_PASSWORD` |
+| **App Store Connect API key** | No — valid until revoked | Nothing. If it is ever revoked, create a new Team Key and update `AC_API_KEY_P8_BASE64`, `AC_API_KEY_ID`, and `AC_API_ISSUER_ID` |
+| **Sparkle EdDSA key** | No | Nothing, and do not regenerate it. The public key is baked into every shipped app, so a new key means existing users stop accepting updates |
+
+Notes on the certificate, the only one that expires:
+
+- The workflow warns 30 days out and fails outright once expired, so it will not surprise you mid-release
+- A lapsed Apple Developer Program membership invalidates it well before the 5-year date
+- Already-released builds are unaffected — they carry a secure timestamp, which outlives the certificate
+- It is imported into a temporary keychain on the runner. Signing assets are never provisioned on demand, so no certificates accumulate in the account
 
 ### Version numbering
 Marketing versions are three-part from 2.11.0 onward (older tags like `v2.10` were two-part). `MARKETING_VERSION` in `project.pbxproj` is the source of truth — the workflow reads it, bumps it, and writes the result back.
